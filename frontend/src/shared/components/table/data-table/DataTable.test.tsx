@@ -4,6 +4,7 @@ import { renderWithProviders } from '@/test/render';
 import { departments, type DepartmentRow } from '../__fixtures__/departments';
 import type { Column, DataTableProps } from '../types';
 import { DataTable } from './DataTable';
+import { TABLET_QUERY } from './DataTable.constants';
 
 const columns: Column<DepartmentRow>[] = [
   { key: 'name', header: 'Name', render: (row) => row.name, sortable: true },
@@ -165,5 +166,54 @@ describe('DataTable', () => {
     expect(screen.getByRole('cell', { name: 'Main department' })).toBeInTheDocument();
     // header + 3 rows + 1 details row
     expect(screen.getAllByRole('row')).toHaveLength(5);
+  });
+
+  // A colSpan wider than the visible columns adds an empty column to the table
+  describe('colSpan of full-width rows', () => {
+    const mockTablet = () =>
+      vi.mocked(window.matchMedia).mockImplementation(
+        (query) =>
+          ({
+            matches: query === TABLET_QUERY,
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+          }) as unknown as MediaQueryList,
+      );
+
+    // 3 columns + actions; one column is hidden on tablet
+    const props: Partial<DataTableProps<DepartmentRow>> = {
+      columns: [
+        ...columns,
+        { key: 'code', header: 'Code', render: (row) => row.id, hideOnTablet: true },
+        { key: 'note', header: 'Note', render: () => 'note' },
+      ],
+      rowActions: () => [{ label: 'Edit', onSelect: vi.fn() }],
+    };
+
+    const states: [string, Partial<DataTableProps<DepartmentRow>>][] = [
+      ['details', { renderRowDetails: () => 'Details' }],
+      ['skeleton', { isLoading: true }],
+      ['empty message', { rows: [] }],
+      ['error message', { error: 'Failed to load' }],
+    ];
+
+    const getColSpans = (container: HTMLElement) =>
+      new Set(
+        [...container.querySelectorAll('td[colspan]')].map((td) => td.getAttribute('colspan')),
+      );
+
+    it.each(states)('counts every column on desktop: %s', (_, state) => {
+      const { container } = renderTable({ ...props, ...state });
+
+      expect(getColSpans(container)).toEqual(new Set(['4']));
+    });
+
+    it.each(states)('leaves out hidden columns on tablet: %s', (_, state) => {
+      mockTablet();
+      const { container } = renderTable({ ...props, ...state });
+
+      expect(getColSpans(container)).toEqual(new Set(['3']));
+    });
   });
 });

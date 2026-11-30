@@ -1,5 +1,7 @@
 import { Fragment, useRef } from 'react';
 
+import { useMediaQuery } from '@/shared/hooks/useMediaQuery';
+
 import { IconButton } from '../../buttons';
 import { ChevronIcon } from '../../icons/ChevronIcon';
 import { RowActionsMenu } from '../row-actions-menu/RowActionsMenu';
@@ -7,6 +9,7 @@ import { SortableHeaderCell } from '../sortable-header-cell/SortableHeaderCell';
 import { TableMessage } from '../table-message/TableMessage';
 import { TableSkeleton } from '../table-skeleton/TableSkeleton';
 import type { DataTableProps } from '../types';
+import { TABLET_QUERY } from './DataTable.constants';
 import styles from './DataTable.module.css';
 import { useScrollResetOnData } from './useScrollResetOnData';
 import { useTranslations } from 'next-intl';
@@ -31,12 +34,16 @@ export function DataTable<T>({
 }: DataTableProps<T>) {
   const t = useTranslations('common.table');
   const rootRef = useRef<HTMLDivElement>(null);
+  const isTablet = useMediaQuery(TABLET_QUERY);
   const isBusy = !!isLoading || isRefreshing;
 
   useScrollResetOnData(rootRef, { key: scrollResetKey, rows, error, isBusy });
 
   const hasActionsColumn = !!rowActions || !!onRowClick;
-  const columnCount = columns.length + (hasActionsColumn ? 1 : 0);
+  // Only the visible columns: CSS hides the others, but a colSpan that still counts them makes the
+  // browser add an empty column, and table-layout: fixed gives it a share of the width
+  const visibleColumns = isTablet ? columns.filter((column) => !column.hideOnTablet) : columns;
+  const columnCount = visibleColumns.length + (hasActionsColumn ? 1 : 0);
 
   const getRowName = (row: T) => (getRowLabel ? getRowLabel(row) : t('row', { id: getRowId(row) }));
 

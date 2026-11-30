@@ -97,14 +97,20 @@ fits the page, so there is no horizontal scroll: the wrapper keeps `overflow: vi
 sticky header keeps working (`overflow-x: auto` on the wrapper would make it the scroll container
 and the header would stop sticking to the page).
 
-| Page     | Hidden on tablet |
-| -------- | ---------------- |
-| Users    | Email, Position  |
-| Projects | Domain           |
+| Page          | Hidden on tablet |
+| ------------- | ---------------- |
+| Users         | Email, Position  |
+| Projects      | Domain           |
+| CV → Projects | Domain           |
 
-- CSS only, no `useMediaQuery`: the server and the first client render are the same, the column
-  does not flash after hydration. `colSpan` of the skeleton, message and details rows still counts
-  the hidden columns, which the browser accepts.
+- CSS hides the columns, so they do not flash after hydration.
+- `colSpan` of the skeleton, message and details rows counts only the visible columns. CSS cannot change
+  `colSpan`, so `DataTable` gets the width from `useMediaQuery(TABLET_QUERY)`. A `colSpan` that also
+  counts the hidden columns adds an empty column on the right: `table-layout: fixed` gives it a share
+  of the width, and the header and rows end before the edge of the table.
+- `TABLET_QUERY` (`DataTable.constants.ts`) and the media query in `DataTable.module.css` must stay the
+  same. The server does not know the width and renders the desktop `colSpan`, so on tablet a
+  server-rendered table corrects it right after hydration.
 - The query is on the viewport, not on the table: a story shows it only with a narrow Storybook
   viewport, not inside a 768px `div`.
 - A hidden sortable column cannot be sorted on tablet. If the current sort is on it, the order
