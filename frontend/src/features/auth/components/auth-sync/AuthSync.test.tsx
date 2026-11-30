@@ -21,8 +21,12 @@ const renderOn = (path: string) => {
   renderWithProviders(<AuthSync />);
 };
 
-// what another tab sends: a separate channel instance, so this one does receive it
-const fromAnotherTab = (event: AuthEvent) => broadcastAuthEvent(event);
+// Another tab has its own channel object; broadcastAuthEvent would send from this tab
+const fromAnotherTab = (event: AuthEvent) => {
+  const channel = new BroadcastChannel('cv-builder-auth');
+  channel.postMessage(event);
+  channel.close();
+};
 
 describe('auth-channel', () => {
   it('delivers login and logout to a subscriber and ignores anything else', async () => {
@@ -39,6 +43,44 @@ describe('auth-channel', () => {
     expect(onEvent).toHaveBeenNthCalledWith(1, 'logout');
     expect(onEvent).toHaveBeenNthCalledWith(2, 'login');
     unsubscribe();
+  });
+
+  it('sends an event to the other tabs but not back to this one', async () => {
+    const onEvent = vi.fn();
+    const unsubscribe = subscribeToAuthEvents(onEvent);
+    const otherTab = new BroadcastChannel('cv-builder-auth');
+    const onOtherTabMessage = vi.fn();
+    otherTab.onmessage = ({ data }: MessageEvent<unknown>) => onOtherTabMessage(data);
+
+    broadcastAuthEvent('login');
+    await waitFor(() => expect(onOtherTabMessage).toHaveBeenCalledWith('login'));
+    // sent after the login: once it is here, an echo of the login would be here too
+    fromAnotherTab('logout');
+    await waitFor(() => expect(onEvent).toHaveBeenCalledWith('logout'));
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    otherTab.close();
+    unsubscribe();
+  });
+
+  it('keeps listening after this tab sends an event, until unsubscribed', async () => {
+    const onEvent = vi.fn();
+    const onOtherEvent = vi.fn();
+    const unsubscribe = subscribeToAuthEvents(onEvent);
+    const unsubscribeOther = subscribeToAuthEvents(onOtherEvent);
+
+    broadcastAuthEvent('login');
+    fromAnotherTab('logout');
+    await waitFor(() => expect(onEvent).toHaveBeenCalledWith('logout'));
+
+    unsubscribe();
+    onEvent.mockClear();
+    onOtherEvent.mockClear();
+    fromAnotherTab('login');
+
+    await waitFor(() => expect(onOtherEvent).toHaveBeenCalledWith('login'));
+    expect(onEvent).not.toHaveBeenCalled();
+    unsubscribeOther();
   });
 
   it('does nothing where BroadcastChannel is missing', () => {
