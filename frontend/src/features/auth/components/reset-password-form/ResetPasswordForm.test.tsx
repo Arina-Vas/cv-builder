@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { mockRouter } from '@/test/next-navigation';
 import { renderWithProviders } from '@/test/render';
 import { LOGOUT, RESET_PASSWORD } from '../../api/auth.operations';
-import { subscribeToAuthEvents } from '../../lib/auth-channel';
 import { ResetPasswordForm } from './ResetPasswordForm';
 
 const TOKEN = 'reset-token';
@@ -61,7 +60,8 @@ describe('ResetPasswordForm', () => {
 
   it('tells the other tabs that the session has ended', async () => {
     const onEvent = vi.fn();
-    const unsubscribe = subscribeToAuthEvents(onEvent);
+    const otherTab = new BroadcastChannel('cv-builder-auth');
+    otherTab.onmessage = ({ data }: MessageEvent<unknown>) => onEvent(data);
     const { user } = renderWithProviders(<ResetPasswordForm token={TOKEN} />, {
       mocks: [
         { request, result: { data: { resetPassword: true } } },
@@ -72,7 +72,7 @@ describe('ResetPasswordForm', () => {
     await fillAndSubmit(user);
 
     await waitFor(() => expect(onEvent).toHaveBeenCalledWith('logout'));
-    unsubscribe();
+    otherTab.close();
   });
 
   // the text comes from extensions.reason; the backend message is arbitrary and never shown

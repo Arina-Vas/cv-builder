@@ -1,8 +1,10 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { mockRouter } from '@/test/next-navigation';
+import { mockRouter, usePathname } from '@/test/next-navigation';
 import { renderWithProviders } from '@/test/render';
 import { SIGN_UP } from '../../api/auth.operations';
+import { AuthRoute } from '../../auth.constants';
+import { AuthSync } from '../auth-sync/AuthSync';
 import { SignUpForm } from './SignUpForm';
 
 const EMAIL = 'new@example.com';
@@ -75,6 +77,48 @@ describe('SignUpForm', () => {
     await user.click(screen.getByRole('button', { name: 'Create account' }));
 
     await expect.poll(() => mockRouter.replace).toHaveBeenCalledWith('/verify-email?sent=1');
+  });
+
+  // AuthSync is in the root layout and must not take this tab's own sign-up for one in another tab
+  it('stays on the way to email verification with AuthSync on the page', async () => {
+    usePathname.mockReturnValue(AuthRoute.signUp);
+    const otherTab = new BroadcastChannel('cv-builder-auth');
+    const onOtherTabMessage = vi.fn();
+    otherTab.onmessage = ({ data }: MessageEvent<unknown>) => onOtherTabMessage(data);
+
+    const { user } = renderWithProviders(
+      <>
+        <AuthSync />
+        <SignUpForm />
+      </>,
+      {
+        mocks: [
+          {
+            request,
+            result: {
+              data: {
+                signUp: {
+                  __typename: 'User',
+                  id: '2',
+                  email: EMAIL,
+                  role: 'EMPLOYEE',
+                  emailVerifiedAt: null,
+                },
+              },
+            },
+          },
+        ],
+      },
+    );
+
+    await fill(user);
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    // the other tabs still get the event; by then an echo would have reached AuthSync too
+    await waitFor(() => expect(onOtherTabMessage).toHaveBeenCalledWith('login'));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(mockRouter.replace.mock.calls).toEqual([['/verify-email?sent=1']]);
+    otherTab.close();
   });
 
   it('shows the duplicate email message under the field', async () => {
