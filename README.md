@@ -4,23 +4,22 @@ Fullstack CV Builder app (Innowise JS Trainee, Task 8 "Frontend Team Practice").
 Users manage their profile, skills, languages and CVs (details, skills, projects, preview + PDF export);
 admins also manage users and global catalogs (skills, languages, departments, positions, projects).
 
-> Status: initial project skeleton. No features implemented yet.
-
 ## Tech stack
 
-| Layer         | Tech                                          |
-| ------------- | --------------------------------------------- |
-| Monorepo      | pnpm workspaces (`frontend`, `backend`)       |
-| Frontend      | Next.js 16 (App Router), React 19, TypeScript |
-| Backend       | NestJS 11, TypeScript                         |
-| API           | GraphQL, code-first (NestJS + Apollo Server)  |
-| Database      | PostgreSQL 17 (Docker), Prisma ORM 7          |
-| File storage  | S3-compatible: MinIO (Docker) locally         |
-| Backend tests | Jest + @nestjs/testing, Supertest             |
-| Code quality  | ESLint 9 (flat config), Prettier              |
-
-Planned (to be added): GraphQL Code Generator, MUI, react-hook-form + zod, next-intl,
-Vitest + React Testing Library.
+| Layer          | Tech                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------- |
+| Monorepo       | pnpm workspaces (`frontend`, `backend`)                                               |
+| Frontend       | Next.js 16 (App Router), React 19, TypeScript, Apollo Client 4, Radix UI, CSS Modules |
+| Frontend tools | GraphQL Code Generator, next-intl, react-hook-form + zod, Storybook 10                |
+| Backend        | NestJS 11, TypeScript                                                                 |
+| API            | GraphQL, code-first (NestJS + Apollo Server 5)                                        |
+| Database       | PostgreSQL 17 (Docker), Prisma ORM 7                                                  |
+| File storage   | S3-compatible: MinIO (Docker) locally                                                 |
+| Email          | nodemailer; Mailpit (Docker) catches emails locally                                   |
+| PDF export     | Puppeteer (headless Chromium), see [docs/pdf.md](docs/pdf.md)                         |
+| Frontend tests | Vitest + React Testing Library, Storybook story tests (Playwright)                    |
+| Backend tests  | Jest + @nestjs/testing, Supertest                                                     |
+| Code quality   | ESLint 9 (flat config), Prettier                                                      |
 
 ## 📚 Documentation & Project Structure
 
@@ -33,6 +32,7 @@ This repository is a monorepo containing the frontend and backend applications:
   [docs/api/conventions.md](docs/api/conventions.md) and [docs/api/permissions.md](docs/api/permissions.md).
   The generated schema is [backend/schema.gql](backend/schema.gql).
 - 🔐 **Authentication** (`docs/`): tokens, sessions, email verification and password reset, see [docs/auth.md](docs/auth.md).
+- 📄 **PDF export** (`docs/`): how the CV PDF is built, see [docs/pdf.md](docs/pdf.md).
 
 ```
 cv-builder/
@@ -45,14 +45,17 @@ cv-builder/
 ├── docs/                 # project documentation
 │   ├── data-model.md     # database schema
 │   ├── auth.md           # authentication decisions
+│   ├── pdf.md            # CV PDF export
 │   └── api/              # GraphQL conventions and permissions
 ├── backend/              # NestJS API
-│   ├── prisma/           # schema/ (one .prisma file per domain) + migrations/
-│   ├── prisma.config.ts  # Prisma CLI config (schema path, DATABASE_URL)
+│   ├── prisma/           # schema/ (one .prisma file per domain), migrations/, seed.ts
+│   ├── prisma.config.ts  # Prisma CLI config (schema path, DATABASE_URL, seed command)
 │   ├── schema.gql        # generated GraphQL schema (committed)
-│   └── src/
+│   ├── src/              # feature modules (auth, users, cvs, skills, …)
+│   └── test/             # integration tests
 └── frontend/             # Next.js app
-    └── src/app/
+    ├── messages/         # translations
+    └── src/              # app/ (routes), features/, shared/, i18n/, gql/ (generated)
 ```
 
 ## Requirements
@@ -63,19 +66,61 @@ cv-builder/
 
 ## Getting started
 
-```bash
-pnpm install                              # also generates the Prisma Client
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env.local
-pnpm db:up                                # start PostgreSQL, Mailpit and MinIO, wait until they are up
-pnpm db:deploy                            # apply all migrations
-pnpm dev
-```
+1. Install dependencies. This also generates the Prisma Client and downloads Chromium for the PDF export
+   (Puppeteer):
 
-- Frontend: http://localhost:3000
-- Backend: http://localhost:4000 (health check: `GET /health`)
-- Mailpit (emails sent in development): http://localhost:8025
-- MinIO console (uploaded files, e.g. avatars): http://localhost:9001, login `cv_builder` / `cv_builder_secret`
+   ```bash
+   pnpm install
+   ```
+
+2. Create the env files from the templates:
+
+   ```bash
+   cp backend/.env.example backend/.env
+   cp frontend/.env.example frontend/.env.local
+   ```
+
+3. Set `JWT_ACCESS_SECRET` in `backend/.env`. The template value `change-me` is too short on purpose (at least
+   32 characters are required), so the backend does not start until you set your own:
+
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   ```
+
+   All other variables already match `docker-compose.yml`.
+
+4. Start Docker Desktop, then the local services, the migrations and the seed data:
+
+   ```bash
+   pnpm db:up        # PostgreSQL, Mailpit and MinIO; waits until they are healthy
+   pnpm db:deploy    # apply all migrations
+   pnpm db:seed      # catalogs, sample projects and two accounts (see Seed data)
+   ```
+
+5. Start both apps:
+
+   ```bash
+   pnpm dev
+   ```
+
+Open http://localhost:3000 and sign in with a seeded account, e.g. `admin@cv-builder.local` / `admin123`
+(see [Seed data](#seed-data)).
+
+| Service                                        | URL                                                             |
+| ---------------------------------------------- | --------------------------------------------------------------- |
+| Frontend                                       | http://localhost:3000                                           |
+| Backend GraphQL (Apollo Sandbox)               | http://localhost:4000/graphql                                   |
+| Backend health check                           | http://localhost:4000/health                                    |
+| Mailpit (emails sent in development)           | http://localhost:8025                                           |
+| MinIO console (uploaded files, avatars)        | http://localhost:9001, login `cv_builder` / `cv_builder_secret` |
+| Storybook (`pnpm --filter frontend storybook`) | http://localhost:6006                                           |
+
+Troubleshooting:
+
+- `Invalid environment variables: JWT_ACCESS_SECRET` — step 3 was skipped.
+- The backend fails on start with a storage error — MinIO is not running (`pnpm db:up`): the backend creates the
+  bucket on start and needs it.
+- Sign in fails with the seeded account — run `pnpm db:seed`.
 
 ## Scripts (run from the repo root)
 
@@ -90,15 +135,20 @@ pnpm dev
 | `pnpm typecheck`    | Run `tsc --noEmit` in all packages      |
 | `pnpm format`       | Format the repo with Prettier           |
 | `pnpm format:check` | Check formatting without writing        |
-| `pnpm test`         | Run tests in all packages               |
+| `pnpm test`         | Run unit tests in all packages          |
 | `pnpm db:up`        | Start PostgreSQL, Mailpit and MinIO     |
 | `pnpm db:down`      | Stop Docker services (data is kept)     |
 | `pnpm db:migrate`   | Create and apply a migration (dev)      |
 | `pnpm db:deploy`    | Apply pending migrations                |
+| `pnpm db:seed`      | Fill the DB with shared dev data        |
 | `pnpm db:status`    | Show which migrations are applied       |
 | `pnpm db:reset`     | Drop the DB and re-apply all migrations |
 | `pnpm db:generate`  | Regenerate the Prisma Client            |
 | `pnpm db:studio`    | Open Prisma Studio (DB browser)         |
+
+Package-only scripts (coverage, integration tests, Storybook, GraphQL codegen) are listed in
+[backend/README.md](backend/README.md#scripts) and [frontend/README.md](frontend/README.md#scripts); run them with
+`pnpm --filter <backend|frontend> <script>`.
 
 ## Database
 
@@ -132,7 +182,26 @@ sample projects) and creates two accounts with a verified email. Their emails an
 | Admin    | `admin@cv-builder.local`    | `admin123`    |
 | Employee | `employee@cv-builder.local` | `employee123` |
 
-The seed is idempotent: it only adds missing rows and never changes existing ones, so it is safe to run again.
+It also creates the demo data:
+
+- **Admin:** profile skills and languages, the CV "Full Stack Developer" (ShopWave, MediTrack).
+- **Employee (John Doe):** profile skills and languages, the CV "Frontend Developer" (ShopWave, FinSight until now).
+- **Projects:** ShopWave, MediTrack, FinSight and OmniSphere; OmniSphere has a long description and every skill in
+  Environment.
+- **13 more employees** (`anna.garcia@example.com`, …), each with a name, department and position. Their password is
+  `SEED_EMPLOYEE_PASSWORD`.
+
+Avatars are not seeded: they are files in MinIO, not rows in the database.
+
+The seed is idempotent: it only adds missing rows and never changes or deletes existing ones, so your own data and
+rows from an older seed stay. To get exactly the data above, recreate the database. **This deletes all your local
+data:**
+
+```bash
+pnpm db:reset
+pnpm db:seed
+```
+
 These accounts are for local development only.
 
 ### Changing the schema
@@ -190,6 +259,7 @@ Backend variables live in `backend/.env` (git-ignored). The template is `backend
 | `S3_BUCKET`              | Bucket for uploaded files                           | `avatars`                                                                    |
 | `S3_PUBLIC_URL`          | Public URL of the bucket; file keys are appended    | `http://localhost:9000/avatars`                                              |
 | `S3_FORCE_PATH_STYLE`    | `true` for MinIO (`host/bucket/key` URLs)           | `true`                                                                       |
+| `PUPPETEER_NO_SANDBOX`   | `true` only where Chromium's sandbox is unavailable | `false`                                                                      |
 | `SEED_*`                 | Accounts created by `pnpm db:seed`                  | see [Seed data](#seed-data)                                                  |
 
 The backend validates these variables on startup (`backend/src/config/env.validation.ts`) and does not start if

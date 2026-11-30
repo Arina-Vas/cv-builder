@@ -11,20 +11,22 @@ avatars render with `next/image`. Restart `next dev` after changing it.
 
 ## Scripts
 
-Run from the repo root (`pnpm --filter frontend <script>`) or from this folder.
+Run from this folder, or from the repo root as `pnpm --filter frontend <script>`. The root has shortcuts for
+`dev:frontend`, `build`, `test` and `typecheck`.
 
-| Command               | Description                                                      |
-| --------------------- | ---------------------------------------------------------------- |
-| `pnpm dev`            | Start the dev server (port 3000)                                 |
-| `pnpm build`          | Production build                                                 |
-| `pnpm start`          | Run the production build                                         |
-| `pnpm typecheck`      | Type-check with `tsc --noEmit`                                   |
-| `pnpm codegen`        | Generate GraphQL types into `src/gql/` (see below)               |
-| `pnpm storybook`      | Start Storybook (port 6006)                                      |
-| `pnpm test`           | Run unit tests once (fast, no browser)                           |
-| `pnpm test:watch`     | Run unit tests in watch mode                                     |
-| `pnpm test:storybook` | Run story tests in headless Chromium                             |
-| `pnpm test:coverage`  | Run both test projects with coverage (fails below the threshold) |
+| Command                | Description                                              |
+| ---------------------- | -------------------------------------------------------- |
+| `pnpm dev`             | Start the dev server (port 3000)                         |
+| `pnpm build`           | Production build                                         |
+| `pnpm start`           | Run the production build                                 |
+| `pnpm typecheck`       | Type-check with `tsc --noEmit`                           |
+| `pnpm codegen`         | Generate GraphQL types into `src/gql/` (see below)       |
+| `pnpm storybook`       | Start Storybook (port 6006)                              |
+| `pnpm build-storybook` | Build static Storybook into `storybook-static/`          |
+| `pnpm test`            | Run unit tests once (fast, no browser)                   |
+| `pnpm test:watch`      | Run unit tests in watch mode                             |
+| `pnpm test:storybook`  | Run story tests in headless Chromium                     |
+| `pnpm test:coverage`   | Run unit tests with coverage (fails below the threshold) |
 
 Linting and formatting are configured at the repo root (`pnpm lint`, `pnpm format`).
 
@@ -34,8 +36,8 @@ Linting and formatting are configured at the repo root (`pnpm lint`, `pnpm forma
 
 - `unit`: Vitest + React Testing Library in jsdom, files `src/**/*.test.ts(x)`.
 - `storybook`: every story is a test, run in headless Chromium; `play` functions with `expect` are the assertions.
-  Install the browser once with `pnpm exec playwright install chromium` (CI needs
-  `pnpm exec playwright install --with-deps chromium` before `pnpm test:coverage`).
+  Install the browser once with `pnpm exec playwright install chromium`. Run them with `pnpm test:storybook`;
+  CI does not run them (it runs `pnpm test:coverage`, unit only).
 
 Where to write a test:
 
@@ -65,7 +67,7 @@ Unit tests:
 
 ### Coverage
 
-`pnpm test:coverage` runs both projects and merges their coverage, prints a summary and writes
+`pnpm test:coverage` runs the `unit` project with coverage, prints a summary and writes
 `coverage/index.html` and `coverage/lcov.info` (git-ignored). It counts every file in `src/` except the App Router
 files in `src/app/` (thin page and layout wrappers; there are no E2E tests for them yet), generated GraphQL types,
 stories, test helpers, fixtures and `.d.ts` files. Files without tests count as 0%.
@@ -73,9 +75,8 @@ stories, test helpers, fixtures and `.d.ts` files. Files without tests count as 
 The run fails when lines, statements, functions or branches drop below 80% (`coverage.thresholds` in
 `vitest.config.ts`, the project target).
 
-A story without a `play` function still counts as coverage: rendering it executes the component's code without
-asserting anything. Coverage shows what has not been run at all; it does not prove a behaviour is checked. Give
-stories of interactive components a `play` function with `expect`, or cover them with a unit test.
+Story tests are not part of the coverage run, so a component covered only by a `play` function counts as 0% there.
+Coverage shows what has not been run at all; it does not prove a behaviour is checked.
 
 ## GraphQL types (codegen)
 
@@ -131,14 +132,23 @@ Portuguese, Russian, Spanish, Ukrainian.
   (`en`). Adding one = a code in `LOCALES`, its name in `LOCALE_NAMES` and a `messages/<code>.json`, plus the
   backend CV PDF: the code in `Locale` (`../backend/src/common/graphql/locale.enum.ts`) and its texts in
   `CV_PDF_LABELS` (`../backend/src/cvs/cv-pdf/document/cv-pdf.labels.ts`); `cv-pdf.labels.spec.ts` fails
-  until both match.
+  until both match. The same enum lists the email languages: add the texts to `MAIL_STRINGS` and the plural
+  forms to `MINUTE_FORMS` (`../backend/src/mail/mail.translations.ts`), or the backend type-check fails.
 - **Language names** in the select are in their own language (`Français`, `Українська`) and do not follow the UI
   language, so someone who switched to a language they cannot read still finds theirs. They live in
   `LOCALE_NAMES`, not in the messages files.
 - **Choosing the locale.** The Language select on the Settings page writes the `locale` cookie (one year) and
-  calls `router.refresh()`. `src/i18n/request.ts` reads the cookie on every request; a missing or unknown value
-  falls back to `en`. A cookie, not `localStorage`, because the server renders the texts. Like the theme, the
+  calls `router.refresh()`. `src/i18n/request.ts` reads the cookie on every request. Without a valid cookie
+  (nothing chosen yet) it takes the browser language from the `Accept-Language` header
+  (`src/i18n/negotiate-locale.ts`: ranked by `q`, primary subtag only, `pt-BR` → `pt`), and only when none of the
+  browser languages is supported it falls back to `en`. A cookie, not `localStorage`, because the server renders
+  the texts. Like the theme, the
   choice belongs to the browser, not to the user (`docs/data-model.md`, decisions).
+- **Language of emails.** `createLocaleLink` (`src/shared/lib/apollo/locale-link.ts`) sends the current app
+  language (`useLocale()`) as `Accept-Language` with every GraphQL request, replacing the browser's own header.
+  The backend writes the verification and password reset emails in that language, so they match the page the user
+  sent them from (`../docs/auth.md`, Email language). The Apollo client is made once, so `ApolloWrapper` keeps the
+  language in a ref and the link reads it on each request: a language changed in Settings is used at once.
 - **Messages** live in `messages/<locale>.json`. `en.json` is the source of every key: `request.ts` merges the
   chosen translation over it (`src/i18n/merge-messages.ts`), so a key missing in a translation shows the English
   text instead of the raw key.
@@ -217,12 +227,13 @@ and a network failure opens the No Internet page.
   refreshed the session and repeated the request. It reports a mutation error unless:
   - the operation is not a mutation;
   - the mutation opted out with `context: NO_ERROR_TOAST` (below);
-  - the code is `UNAUTHENTICATED` (`refresh-link` repeats the request or redirects to Sign In);
-  - the code is `BAD_USER_INPUT` or `CONFLICT`: those go under the form fields (wiki: "validation errors are
-    displayed inline").
+  - the code is `UNAUTHENTICATED` (`refresh-link` repeats the request or redirects to Sign In).
 
-  Everything else is reported: `ENTITY_IN_USE`, `FORBIDDEN`, `NOT_FOUND`, `EMAIL_NOT_VERIFIED`, `RATE_LIMITED`,
-  `INTERNAL_SERVER_ERROR`, and a network failure, a non-GraphQL response or an unknown code with the generic text.
+  Everything else is reported: `BAD_USER_INPUT`, `CONFLICT`, `ENTITY_IN_USE`, `FORBIDDEN`, `NOT_FOUND`,
+  `EMAIL_NOT_VERIFIED`, `RATE_LIMITED`, `INTERNAL_SERVER_ERROR`, and a network failure, a non-GraphQL response or
+  an unknown code with the generic text. Field errors (wiki: "validation errors are displayed inline") are not
+  skipped by code: the form that puts them under its fields opts out with `NO_ERROR_TOAST`, so a mutation without
+  its own handling never fails silently.
   The link only reports: the error still reaches the component (`catch`, `useMutation().error`).
 
 - `apiErrors` (`src/shared/lib/apollo/api-errors.ts`) carries errors from Apollo links, which live outside
@@ -276,11 +287,26 @@ The code is in `src/features/system-pages`.
 | No Internet  | a page crashed while rendering (`app/error.tsx`, `app/global-error.tsx`)    | RETRY: `reset()`                                          |
 | Device Error | viewport < 768px, also after a resize                                       | none                                                      |
 
+- Not Found is for a URL the app has no page for, including a CV or employee id that is not a UUID
+  (`cvs/[cvId]/layout.tsx`, `users/[userId]/layout.tsx`). A valid id the backend answers with
+  `NOT_FOUND` is not a 404: the tabs show an inline state under the tab bar and the breadcrumbs keep
+  only the section (`CVs` / `Employees`).
+
+  | Pages                                    | State                | Component                                |
+  | ---------------------------------------- | -------------------- | ---------------------------------------- |
+  | CV Details, Skills, Projects, Preview    | "CV not found"       | `features/cvs/components/CvNotFound`     |
+  | Employee Profile, Skills, Languages, CVs | "Employee not found" | `features/users/components/UserNotFound` |
+
+  "CV not found" is the wiki CV Details "Not Found State"; the employee pages follow it (the wiki
+  lists "User not found" among the profile errors, the UI calls users employees).
+
 - `DeviceGuard` and `NetworkStatusGate` wrap the app in the root layout.
 - Device Error: CSS media query picks what the first paint shows; after hydration `useMediaQuery`
   unmounts the app on narrow screens.
 - No Internet: `network-error-link` sets the flag in `shared/lib/network/network-status`. The app is
-  hidden, not unmounted, so form values survive and the failed queries are refetched on RETRY.
+  hidden, not unmounted, so form values survive and the failed queries are refetched on RETRY. The page sits
+  above everything (`--z-offline`, toasts included); an open dialog is portaled out of the hidden app, so it
+  closes itself (`shared/components/dialog/README.md` → Offline) instead of staying on top with the focus.
   Failed mutations don't open the page: forms show their own "Something went wrong" message.
 
 ## Structure
@@ -288,9 +314,10 @@ The code is in `src/features/system-pages`.
 ```
 messages/       # translations, one JSON per locale
 src/app/        # App Router: (auth) pages, (main) app pages, layouts
-src/features/   # feature code (auth: api, components, hooks, lib)
+src/features/   # feature code, one folder per feature (auth, users, cvs, skills, …): api, components, hooks, lib
 src/i18n/       # next-intl: locales, request config, typed message keys
 src/shared/     # shared components, hooks, theme, Apollo setup
+src/test/       # unit test setup and renderWithProviders
 src/gql/        # generated GraphQL types (pnpm codegen)
 src/proxy.ts    # route guard
 ```

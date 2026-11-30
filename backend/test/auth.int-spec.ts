@@ -2,6 +2,7 @@ import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from '@/auth/sessions/auth-
 import { MAX_CODE_ATTEMPTS } from '@/auth/email-verification/email-verification.service';
 import { REFRESH_GRACE_SECONDS } from '@/auth/sessions/sessions.service';
 import { AUTH_THROTTLE_LIMIT } from '@/common/throttling/throttle.decorators';
+import { SECOND_MS } from '@/common/time';
 import { UserRole } from '@/common/graphql/enums';
 import {
   ADMIN_PROBE,
@@ -206,6 +207,23 @@ describe('Auth (integration)', () => {
       expect(error.extensions.code).toBe('RATE_LIMITED');
       expect(error.message).toBe('Please wait before requesting another code');
     });
+
+    it('emails the code in the language the app sends, English without one', async () => {
+      const russian = client();
+      russian.language = 'ru';
+      const ruEmail = uniqueEmail();
+      const enEmail = uniqueEmail();
+
+      await russian.data(SIGN_UP, {
+        input: { email: ruEmail, password: PASSWORD, confirmPassword: PASSWORD },
+      });
+      await client().data(SIGN_UP, {
+        input: { email: enEmail, password: PASSWORD, confirmPassword: PASSWORD },
+      });
+
+      expect(t.mail.sent.find((mail) => mail.to === ruEmail)?.locale).toBe('ru');
+      expect(t.mail.sent.find((mail) => mail.to === enEmail)?.locale).toBe('en');
+    });
   });
 
   describe('sign in, refresh and logout', () => {
@@ -247,7 +265,7 @@ describe('Auth (integration)', () => {
       await expect(browser.data(ME)).resolves.toBeDefined();
 
       await t.prisma.session.updateMany({
-        data: { rotatedAt: new Date(Date.now() - REFRESH_GRACE_SECONDS * 1000) },
+        data: { rotatedAt: new Date(Date.now() - REFRESH_GRACE_SECONDS * SECOND_MS) },
       });
       const replay = client();
       replay.setCookie(REFRESH_TOKEN_COOKIE, oldRefresh);
@@ -263,7 +281,7 @@ describe('Auth (integration)', () => {
       const stolenRefresh = browser.cookie(REFRESH_TOKEN_COOKIE) ?? '';
       await browser.data(REFRESH);
       await t.prisma.session.updateMany({
-        data: { rotatedAt: new Date(Date.now() - REFRESH_GRACE_SECONDS * 1000) },
+        data: { rotatedAt: new Date(Date.now() - REFRESH_GRACE_SECONDS * SECOND_MS) },
       });
 
       const thief = client();

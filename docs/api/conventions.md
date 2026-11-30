@@ -45,6 +45,7 @@ Modules import these instead of writing their own:
 | `@NormalizeText()`, `@TrimText()`, `@ToUpperCaseText()` | `backend/src/common/validation/transforms.ts`         |
 | `@IsNotBeforeDate(property)`                            | `backend/src/common/validation/is-not-before-date.ts` |
 | `isPrismaError(error, code)`                            | `backend/src/prisma/prisma-errors.ts`                 |
+| `runSerializable(prisma, fn)` (retries `P2034`)         | `backend/src/prisma/serializable.ts`                  |
 
 Prisma enums are always imported from `common/graphql/enums.ts`, not from `src/generated/prisma`: that file
 registers them for GraphQL.
@@ -422,13 +423,14 @@ Some codes have several causes that the frontend shows with different texts. The
 - Services pass it through the helpers: `badUserInput({ fields, message, reason })`,
   `operationNotAllowed(message, reason)`.
 
-| Operation                  | Code                    | Reasons                                                                   |
-| -------------------------- | ----------------------- | ------------------------------------------------------------------------- |
-| `verifyEmail` (`code`)     | `BAD_USER_INPUT`        | `INVALID`; `EXPIRED` (also after too many wrong attempts); `USED`         |
-| `resetPassword` (`token`)  | `BAD_USER_INPUT`        | `INVALID` (also an already used link); `EXPIRED` (also an older link)     |
-| `uploadAvatar` (`file`)    | `BAD_USER_INPUT`        | `TOO_LARGE` (over 5 MB); `INVALID_TYPE` (not PNG / JPEG / GIF, or broken) |
-| `updateUser` (role change) | `OPERATION_NOT_ALLOWED` | `SELF` (own role); `LAST_ADMIN` (demoting the last admin)                 |
-| `deleteUser`               | `OPERATION_NOT_ALLOWED` | `SELF` (own account); `LAST_ADMIN` (the last admin)                       |
+| Operation                               | Code                    | Reasons                                                                      |
+| --------------------------------------- | ----------------------- | ---------------------------------------------------------------------------- |
+| `verifyEmail` (`code`)                  | `BAD_USER_INPUT`        | `INVALID`; `EXPIRED` (also after too many wrong attempts); `USED`            |
+| `resetPassword` (`token`)               | `BAD_USER_INPUT`        | `INVALID` (also an already used link); `EXPIRED` (also an older link)        |
+| `uploadAvatar` (`file`)                 | `BAD_USER_INPUT`        | `TOO_LARGE` (over 5 MB); `INVALID_TYPE` (not PNG / JPEG / GIF, or broken)    |
+| `updateProject` (`startDate`/`endDate`) | `BAD_USER_INPUT`        | `USED_IN_CVS` (CV projects of this project would fall outside the new dates) |
+| `updateUser` (role change)              | `OPERATION_NOT_ALLOWED` | `SELF` (own role); `LAST_ADMIN` (demoting the last admin)                    |
+| `deleteUser`                            | `OPERATION_NOT_ALLOWED` | `SELF` (own account); `LAST_ADMIN` (the last admin)                          |
 
 The wiki leaves the rules for protected users to the team ("The exact business rules should be defined by the
 team"); the ones above are those rules: an Admin cannot change their own role or delete their own account, and the
@@ -509,6 +511,12 @@ global filter:
 | `P2003` | `create` / `update` whose input references ids | `badUserInput([{ field: '<id field>', … }])`  | `ENTITY_IN_USE`, wrong for a form |
 | `P2025` | not caught                                     | —                                             | `NOT_FOUND` (filter)              |
 | `P2003` | `delete`: not caught                           | —                                             | `ENTITY_IN_USE` (filter)          |
+| `P2034` | Serializable transaction (`runSerializable`)   | retried, up to 3 attempts in total            | `INTERNAL_SERVER_ERROR` (logged)  |
+
+`P2034` is a serialization failure: Postgres aborts one of two Serializable transactions that read and wrote the
+same rows at once. Run such transactions with `runSerializable(this.prisma, async (tx) => …)`, never
+`$transaction(…, { isolationLevel: 'Serializable' })` directly: it retries `P2034` with a short backoff and rethrows
+any other error, so the callback may run more than once and must not have side effects outside `tx`.
 
 `P2003` on `create` / `update` happens when a referenced record is deleted between the existence check and the
 write; on `delete`, when a reference is added between the reference check and the delete. `P2025` is caught only
@@ -613,8 +621,9 @@ and fails with `BAD_USER_INPUT` (`field: file`) otherwise.
 - An operation that gets only a CV id reads the owner from the CV: `CvAccessService.getAccessibleCv(cvId,
 currentUser)` (`backend/src/cvs/cv-access.service.ts`, exported by `CvModule`) returns the CV or throws
   `NOT_FOUND` / `FORBIDDEN`. CV skills, CV projects, preview and PDF reuse it instead of their own checks.
-- Catalogs (departments, positions, skills, languages, projects) are readable by every authenticated user, because
-  employees pick values from them in forms; only changes are Admin-only.
+- Catalog list queries (`departments`, `positions`, `skills`, `languages`, `projects`) and catalog changes are
+  Admin-only. Employees pick catalog values through the lookups for selects (`*Options`, `skillCategories`,
+  `technologies`, `projectRoles`, `available*`), which every authenticated user may call.
 - Who may do what in each feature is described in [permissions.md](permissions.md).
 
 ## Sensitive data

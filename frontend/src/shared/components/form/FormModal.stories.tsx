@@ -314,12 +314,21 @@ export const CreateDepartment: Story = {
       },
     );
 
+    const heightWithoutError = dialog.getBoundingClientRect().height;
+
     await step('leaving the empty field shows the translated required error', async () => {
       await userEvent.click(input);
       await userEvent.tab();
 
       await expect(await within(dialog).findByText('Department name is required')).toBeVisible();
       await expect(input).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    await step('the error does not change the dialog height and adds no scrollbar', async () => {
+      const body = dialog.querySelector('form')!.parentElement!;
+
+      await expect(dialog.getBoundingClientRect().height).toBe(heightWithoutError);
+      await expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight);
     });
 
     await step('too long a name shows the translated max length error', async () => {

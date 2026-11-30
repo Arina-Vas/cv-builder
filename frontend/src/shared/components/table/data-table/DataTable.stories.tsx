@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useEffect, useRef, useState } from 'react';
-import { fn } from 'storybook/test';
+import { expect, fn, waitFor, within } from 'storybook/test';
 
 import { Avatar } from '@/shared/components/avatar/Avatar';
 import { Chip } from '@/shared/components/chip/Chip';
@@ -38,6 +38,18 @@ export const Loading: Story = {
 
 export const Empty: Story = {
   args: { rows: [] },
+};
+
+/** A sortable column with no rows: the header is plain text, no sort button and no arrow,
+ *  so a click cannot send a request for an empty list */
+export const EmptySortable: Story = {
+  name: 'Empty (sortable column)',
+  args: {
+    columns: [{ key: 'name', header: 'Name', sortable: true, render: (row) => row.name }],
+    rows: [],
+    sort: { field: 'name', order: 'ASC' },
+    onSortChange: fn(),
+  },
 };
 
 export const ErrorState: Story = {
@@ -141,6 +153,43 @@ export const RowDetailsEdgeCases: Story = {
       />
     </div>
   ),
+};
+
+// Domain is hidden below 1024px: the details row must not add an empty column in its place
+export const RowDetailsTablet: Story = {
+  name: 'Row details: tablet',
+  globals: { viewport: { value: 'tablet', isRotated: false } },
+  render: () => (
+    <DataTable<ProjectRow>
+      columns={projectColumns.map((column) => ({
+        ...column,
+        hideOnTablet: column.key === 'domain',
+        width: column.key.endsWith('Date') ? '140px' : undefined,
+      }))}
+      rows={projects}
+      getRowId={(project) => project.id}
+      caption="Projects"
+      emptyMessage="No projects found"
+      rowActions={() => [{ label: 'Update', onSelect: fn() }]}
+      getRowLabel={(project) => project.name}
+      renderRowDetails={renderProjectDetails}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await expect(window.innerWidth).toBeLessThan(1024);
+
+    const canvas = within(canvasElement);
+    const table = canvas.getByRole('table', { name: 'Projects' });
+    await expect(canvas.queryByRole('columnheader', { name: 'Domain' })).toBeNull();
+
+    // the actions column is the last one: its right edge is the right edge of the table
+    const actions = canvas.getByRole('columnheader', { name: 'Actions' });
+    await waitFor(() =>
+      expect(
+        Math.abs(actions.getBoundingClientRect().right - table.getBoundingClientRect().right),
+      ).toBeLessThan(1),
+    );
+  },
 };
 
 export const RowDetailsLightAndDark: Story = {

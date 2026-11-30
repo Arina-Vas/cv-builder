@@ -1,8 +1,10 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as argon2 from 'argon2';
-import { PrismaClient, UserRole } from '../src/generated/prisma/client';
+import { Mastery, PrismaClient, Proficiency, UserRole } from '../src/generated/prisma/client';
 
-// Idempotent: safe to run many times, existing rows are left as they are.
+// The shared demo data set: every developer gets the same users, profiles, projects and CVs.
+// Idempotent: adds missing rows, never changes or deletes existing ones. For exactly this data,
+// run it on an empty database (pnpm db:reset, then pnpm db:seed).
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: requireEnv('DATABASE_URL') }),
@@ -24,7 +26,11 @@ const SKILLS_BY_CATEGORY: { name: string; type: string; skills: string[] }[] = [
     type: 'Programming',
     skills: ['JavaScript', 'TypeScript', 'Python', 'Java'],
   },
-  { name: 'Frontend', type: 'Frontend', skills: ['React', 'Next.js', 'Angular', 'HTML5', 'CSS3'] },
+  {
+    name: 'Frontend',
+    type: 'Frontend',
+    skills: ['React', 'Redux', 'Next.js', 'Angular', 'HTML5', 'CSS3'],
+  },
   { name: 'Backend', type: 'Backend', skills: ['Node.js', 'NestJS', 'Express', 'GraphQL'] },
   { name: 'Databases', type: 'Backend', skills: ['PostgreSQL', 'MongoDB', 'Redis'] },
   { name: 'DevOps', type: 'DevOps', skills: ['Docker', 'Kubernetes', 'AWS'] },
@@ -77,6 +83,22 @@ const PROJECTS = [
     endDate: '2027-01-15',
     description: 'Dashboard for personal budgeting with bank account sync and spending analytics.',
     technologies: ['JavaScript', 'React', 'Express', 'MongoDB', 'AWS'],
+  },
+  // The fullest card: a long name, domain and description, and every skill in Environment
+  {
+    name: 'OmniSphere: Global Enterprise Management and Customer Experience Platform',
+    domain: 'Enterprise Software, E-commerce, Finance, Logistics, HR and Customer Support',
+    startDate: '2020-01-01',
+    endDate: '2027-12-31',
+    description:
+      'OmniSphere is a digital platform that brings the daily work of a large international company into one place: sales, finance, logistics, human resources and customer support. It replaces a set of separate internal tools and gives every team the same up-to-date data. ' +
+      'The customer part includes an online store, a personal account, order tracking, a loyalty program and a support chat. Employees work with customer profiles, contracts, invoices, warehouse stock, deliveries, vacation requests and internal documents. Managers build their own dashboards, compare results between regions and export reports. ' +
+      'The web applications are built with React, Next.js, Redux and Angular on top of a shared HTML5 and CSS3 component library. They support light and dark themes, several languages, keyboard navigation and screen readers. ' +
+      'The backend consists of Node.js services written in TypeScript and JavaScript with NestJS and Express, available to clients through a single GraphQL API. Java services process payments and connect the platform to banking systems, while Python services prepare analytics, sales forecasts and product recommendations. ' +
+      'PostgreSQL stores business data, MongoDB stores documents and activity history, and Redis is used for caching, sessions and background job queues. Access is based on roles, and every important change is saved in an audit log. ' +
+      'All services run in Docker containers on Kubernetes in AWS, with automatic scaling, monitoring, backups and recovery after failures. The code is kept in Git: GitHub hosts the applications, and GitLab hosts the infrastructure configuration. Every change goes through code review, automated tests and a security check before a gradual release. ' +
+      'The platform is developed by several teams that plan releases together and share common engineering standards.',
+    technologies: SKILLS_BY_CATEGORY.flatMap(({ skills }) => skills),
   },
 ];
 
@@ -138,32 +160,189 @@ async function seedProjects(): Promise<void> {
   }
 }
 
-async function seedUsers(): Promise<void> {
-  const department = await prisma.department.findUniqueOrThrow({ where: { name: 'Frontend' } });
-  const users = [
-    {
-      email: requireEnv('SEED_ADMIN_EMAIL'),
-      password: requireEnv('SEED_ADMIN_PASSWORD'),
-      role: UserRole.ADMIN,
-      firstName: 'Admin',
-      lastName: 'User',
-      position: 'Project Manager',
-    },
-    {
-      email: requireEnv('SEED_EMPLOYEE_EMAIL'),
-      password: requireEnv('SEED_EMPLOYEE_PASSWORD'),
-      role: UserRole.EMPLOYEE,
-      firstName: 'John',
-      lastName: 'Doe',
-      position: 'Software Engineer',
-    },
-  ];
+type SeedAccount = {
+  email: string;
+  password: string;
+  role: UserRole;
+  firstName: string;
+  lastName: string;
+  department: string;
+  position: string;
+  skills: Partial<Record<Mastery, string[]>>;
+  languages: Record<string, Proficiency>;
+  cv: SeedCv;
+};
 
-  for (const { email, password, position, ...user } of users) {
-    const { id: positionId } = await prisma.position.findUniqueOrThrow({
-      where: { name: position },
-    });
-    await prisma.user.upsert({
+type SeedCv = {
+  name: string;
+  education: string;
+  description: string;
+  // each one must be in the owner's profile; the level in the CV starts from the profile level
+  skills: string[];
+  projects: {
+    name: string;
+    // within the dates of the project; no endDate = "Present"
+    startDate: string;
+    endDate?: string;
+    roles: string[];
+    responsibilities: string[];
+  }[];
+};
+
+/**
+ * The two main accounts, each with a filled profile and one complete CV.
+ * The demo adds Docker and German to the employee's profile and creates the Rust skill: keep them out.
+ */
+const ACCOUNTS: SeedAccount[] = [
+  {
+    email: requireEnv('SEED_ADMIN_EMAIL'),
+    password: requireEnv('SEED_ADMIN_PASSWORD'),
+    role: UserRole.ADMIN,
+    firstName: 'Admin',
+    lastName: 'User',
+    department: 'Frontend',
+    position: 'Software Engineer',
+    skills: {
+      EXPERT: ['CSS3'],
+      ADVANCED: ['Docker', 'Git', 'GitHub', 'HTML5', 'JavaScript', 'React', 'TypeScript'],
+      INTERMEDIATE: ['Angular', 'GitLab', 'NestJS', 'Next.js', 'Node.js', 'Redux'],
+      ELEMENTARY: ['GraphQL', 'MongoDB', 'PostgreSQL'],
+      BEGINNER: ['AWS', 'Express', 'Java', 'Kubernetes', 'Python', 'Redis'],
+    },
+    languages: { English: 'A1', Italian: 'B2', Portuguese: 'B1' },
+    cv: {
+      name: 'Full Stack Developer',
+      education: "Master's degree in Software Engineering",
+      description:
+        'Full stack developer who builds web applications with React, Angular and NestJS. ' +
+        'Experienced in designing GraphQL APIs and PostgreSQL databases for e-commerce and ' +
+        'healthcare products.',
+      skills: ['React', 'TypeScript', 'Angular', 'NestJS', 'GraphQL', 'PostgreSQL'],
+      projects: [
+        {
+          name: 'ShopWave',
+          startDate: '2022-03-01',
+          endDate: '2023-05-31',
+          roles: ['Full Stack Developer'],
+          responsibilities: [
+            'Developed the admin panel for sellers',
+            'Built Node.js services for orders',
+            'Optimized PostgreSQL queries',
+          ],
+        },
+        {
+          name: 'MediTrack',
+          startDate: '2023-06-01',
+          endDate: '2026-06-30',
+          roles: ['Full Stack Developer', 'Team Lead'],
+          responsibilities: [
+            'Designed the GraphQL API for appointments and medical records',
+            'Built the scheduling interface with Angular',
+            'Coordinated the work of the development team',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    email: requireEnv('SEED_EMPLOYEE_EMAIL'),
+    password: requireEnv('SEED_EMPLOYEE_PASSWORD'),
+    role: UserRole.EMPLOYEE,
+    firstName: 'John',
+    lastName: 'Doe',
+    department: 'Frontend',
+    position: 'Software Engineer',
+    skills: {
+      EXPERT: ['Git', 'JavaScript'],
+      ADVANCED: ['React', 'TypeScript'],
+      INTERMEDIATE: ['Node.js'],
+    },
+    languages: { English: 'B2', Italian: 'A2' },
+    cv: {
+      name: 'Frontend Developer',
+      education: "Bachelor's degree in Computer Science",
+      description:
+        'Frontend developer who builds accessible, responsive web applications with React and ' +
+        'TypeScript. Experienced in e-commerce and finance products, from reusable UI components ' +
+        'to API integration.',
+      skills: ['React', 'TypeScript', 'JavaScript', 'Node.js'],
+      projects: [
+        {
+          name: 'ShopWave',
+          startDate: '2022-05-01',
+          endDate: '2023-12-31',
+          roles: ['Frontend Developer'],
+          responsibilities: [
+            'Built the product catalog, cart and checkout pages',
+            'Created reusable React components',
+            'Integrated the frontend with the backend API',
+          ],
+        },
+        {
+          name: 'FinSight',
+          startDate: '2024-02-01',
+          roles: ['Frontend Developer'],
+          responsibilities: [
+            'Develop dashboards for budgets and spending analytics',
+            'Improve page loading performance',
+            'Review code and fix defects',
+          ],
+        },
+      ],
+    },
+  },
+];
+
+/** Employees for the Employees list. They sign in with SEED_EMPLOYEE_PASSWORD. */
+const DEMO_TEAMS = [
+  {
+    department: 'Frontend',
+    position: 'Senior Software Engineer',
+    people: ['Anna Garcia', 'Noah Smith'],
+  },
+  {
+    department: 'Backend',
+    position: 'Junior Software Engineer',
+    people: ['Emma Rossi', 'Lucas Smith', 'Sophia Kowalski'],
+  },
+  {
+    department: 'Quality Assurance',
+    position: 'Software Engineer',
+    people: ['Anna Kowalski', 'Liam Rossi', 'Olivia Shevchenko'],
+  },
+  {
+    department: 'DevOps',
+    position: 'QA Engineer',
+    people: ['Ethan Smith', 'Mark Rossi', 'Mia Kowalski'],
+  },
+  {
+    department: 'Design',
+    position: 'Project Manager',
+    people: ['Ethan Shevchenko', 'Liam Smith'],
+  },
+];
+
+/** Id by name; a typo in the data above stops the seed with the missing name. */
+function idLookup(entity: string, rows: { id: string; name: string }[]): (name: string) => string {
+  const idByName = new Map(rows.map((row) => [row.name, row.id]));
+
+  return (name) => {
+    const id = idByName.get(name);
+    if (!id) throw new Error(`Seed: ${entity} "${name}" not found`);
+    return id;
+  };
+}
+
+async function seedAccounts(): Promise<void> {
+  const departmentId = idLookup('department', await prisma.department.findMany());
+  const positionId = idLookup('position', await prisma.position.findMany());
+  const skillId = idLookup('skill', await prisma.skill.findMany());
+  const languageId = idLookup('language', await prisma.language.findMany());
+
+  for (const account of ACCOUNTS) {
+    const { email, password, department, position, skills, languages, cv, ...user } = account;
+
+    const { id: userId } = await prisma.user.upsert({
       where: { email },
       update: {},
       create: {
@@ -171,182 +350,99 @@ async function seedUsers(): Promise<void> {
         email,
         passwordHash: await argon2.hash(password),
         emailVerifiedAt: new Date(),
-        departmentId: department.id,
-        positionId,
+        departmentId: departmentId(department),
+        positionId: positionId(position),
       },
     });
+
+    await prisma.userSkill.createMany({
+      data: Object.values(Mastery).flatMap((mastery) =>
+        (skills[mastery] ?? []).map((name) => ({ userId, skillId: skillId(name), mastery })),
+      ),
+      skipDuplicates: true,
+    });
+    await prisma.userLanguage.createMany({
+      data: Object.entries(languages).map(([name, proficiency]) => ({
+        userId,
+        languageId: languageId(name),
+        proficiency,
+      })),
+      skipDuplicates: true,
+    });
+
+    await seedCv(userId, cv);
   }
 }
 
-const DEMO_FIRST_NAMES = [
-  'Olivia',
-  'Liam',
-  'Emma',
-  'Noah',
-  'Sophia',
-  'Lucas',
-  'Mia',
-  'Ethan',
-  'Anna',
-  'Mark',
-];
-
-const DEMO_LAST_NAMES = ['Smith', 'Kowalski', 'Müller', 'Rossi', 'Shevchenko', 'Garcia'];
-
 /**
- * 60 employees (every first × last name) for the Employees list: enough for a second page at
- * pageSize 50. Deterministic, so every run produces the same people. Every 15th has no name and
- * every 12th has no department/position, to show the email fallback and empty cells.
- * They sign in with SEED_EMPLOYEE_PASSWORD.
+ * Creates the CV with its skills and projects in one nested write, so it is never left half-filled.
+ * Cv.name is not unique: the CV is skipped when its owner already has one with that name.
  */
-async function seedDemoUsers(): Promise<void> {
-  const departments = await prisma.department.findMany({ orderBy: { name: 'asc' } });
-  const positions = await prisma.position.findMany({ orderBy: { name: 'asc' } });
-  // argon2 is slow on purpose: hash once, not 60 times
-  const passwordHash = await argon2.hash(requireEnv('SEED_EMPLOYEE_PASSWORD'));
+async function seedCv(userId: string, { skills, projects, ...cv }: SeedCv): Promise<void> {
+  if (await prisma.cv.findFirst({ where: { userId, name: cv.name } })) return;
 
-  const users = DEMO_FIRST_NAMES.flatMap((firstName, i) =>
-    DEMO_LAST_NAMES.map((lastName, j) => {
-      const index = i * DEMO_LAST_NAMES.length + j;
-      const hasName = index % 15 !== 14;
-      const hasJob = index % 12 !== 11;
-
-      return {
-        email: `${firstName}.${lastName}@example.com`.toLowerCase(),
-        passwordHash,
-        emailVerifiedAt: new Date(),
-        firstName: hasName ? firstName : null,
-        lastName: hasName ? lastName : null,
-        departmentId: hasJob ? departments[index % departments.length]!.id : null,
-        positionId: hasJob ? positions[index % positions.length]!.id : null,
-      };
-    }),
+  const profileSkills = await prisma.userSkill.findMany({
+    where: { userId, skill: { name: { in: skills } } },
+  });
+  if (profileSkills.length !== skills.length) {
+    throw new Error(`Seed: a skill of the CV "${cv.name}" is not in its owner's profile`);
+  }
+  // Project.name is not unique: newest first, so the lookup keeps the oldest one, the seeded project
+  const projectId = idLookup(
+    'project',
+    await prisma.project.findMany({ orderBy: { createdAt: 'desc' } }),
   );
+  const roleId = idLookup('project role', await prisma.projectRole.findMany());
 
-  await prisma.user.createMany({ data: users, skipDuplicates: true });
+  await prisma.cv.create({
+    data: {
+      ...cv,
+      userId,
+      skills: { create: profileSkills.map(({ skillId, mastery }) => ({ skillId, mastery })) },
+      projects: {
+        create: projects.map(({ name, startDate, endDate, roles, responsibilities }) => ({
+          projectId: projectId(name),
+          startDate: new Date(startDate),
+          endDate: endDate ? new Date(endDate) : null,
+          responsibilities: responsibilities.join('\n'),
+          roles: { create: roles.map((role) => ({ roleId: roleId(role) })) },
+        })),
+      },
+    },
+  });
 }
 
-type SeedCv = { name: string; education: string; description: string };
+async function seedDemoUsers(): Promise<void> {
+  const departmentId = idLookup('department', await prisma.department.findMany());
+  const positionId = idLookup('position', await prisma.position.findMany());
+  // argon2 is slow on purpose: hash once for all of them
+  const passwordHash = await argon2.hash(requireEnv('SEED_EMPLOYEE_PASSWORD'));
 
-const CV_TEMPLATES: SeedCv[] = [
-  {
-    name: 'Software Engineer with 5+ years of experience',
-    education: 'Computer Systems Design',
-    description:
-      'Highly motivated and experienced Software Engineer with 5+ years of proven success in leading ' +
-      'and developing robust and scalable applications. Adept at leveraging React, Node.js and ' +
-      'TypeScript to create innovative and visually appealing user interfaces.',
-  },
-  {
-    name: 'Frontend Developer',
-    education: 'Applied Mathematics',
-    description:
-      'Frontend developer focused on accessible, responsive interfaces built with React and TypeScript.',
-  },
-  {
-    name: 'Full Stack Developer',
-    education: 'Software Engineering',
-    description:
-      'Full stack developer building GraphQL APIs with NestJS and PostgreSQL and the React clients ' +
-      'that consume them.',
-  },
-  {
-    name: 'Backend Developer',
-    education: 'Information Systems and Technologies',
-    description:
-      'Backend developer experienced in Node.js services, relational databases and cloud deployment.',
-  },
-  {
-    name: 'Angular Developer',
-    education: 'Computer Science',
-    description: 'Angular developer working on enterprise dashboards and complex reactive forms.',
-  },
-  {
-    name: 'QA Automation Engineer',
-    education: 'Radio Engineering',
-    description: 'QA engineer who writes end-to-end and API tests and keeps CI pipelines green.',
-  },
-  {
-    name: 'DevOps Engineer',
-    education: 'Computer Networks',
-    description: 'DevOps engineer working with Docker, Kubernetes and AWS infrastructure as code.',
-  },
-  {
-    name: 'Team Lead',
-    education: 'Computer Systems Design',
-    description:
-      'Team lead who mentors junior developers, plans releases and keeps the codebase healthy.',
-  },
-  {
-    name: 'React Native Developer',
-    education: 'Applied Informatics',
-    description: 'Mobile developer shipping cross-platform apps with React Native and TypeScript.',
-  },
-  {
-    name: 'Node.js Developer',
-    education: 'Software Engineering',
-    description: 'Node.js developer building REST and GraphQL services with Express and NestJS.',
-  },
-  {
-    name: 'Junior Frontend Developer',
-    education: 'Computer Science',
-    description: 'Junior developer with a solid HTML, CSS and JavaScript base, learning React.',
-  },
-  {
-    name: 'Project Manager',
-    education: 'Economics and Management',
-    description: 'Project manager running agile teams and communicating with stakeholders.',
-  },
-];
+  await prisma.user.createMany({
+    data: DEMO_TEAMS.flatMap(({ department, position, people }) =>
+      people.map((person) => {
+        const [firstName, lastName] = person.split(' ');
 
-/** Demo employees that get one CV each, so the Admin CVs list has owners to search by email. */
-const CV_DEMO_OWNERS = 8;
-
-/**
- * CVs without skills or projects (those belong to the CV Skills / CV Projects tasks).
- * The seeded employee gets every template: 12 CVs, a second page at pageSize 10. The admin gets one,
- * and the first CV_DEMO_OWNERS demo employees get one each, so an Admin sees 21 CVs of 10 owners.
- * Cv.name is not unique, so a CV is skipped when its owner already has one with that name.
- */
-async function seedCvs(): Promise<void> {
-  const employee = await prisma.user.findUniqueOrThrow({
-    where: { email: requireEnv('SEED_EMPLOYEE_EMAIL') },
-  });
-  const admin = await prisma.user.findUniqueOrThrow({
-    where: { email: requireEnv('SEED_ADMIN_EMAIL') },
-  });
-  const demoOwners = await prisma.user.findMany({
-    where: { email: { endsWith: '@example.com' } },
-    orderBy: { email: 'asc' },
-    take: CV_DEMO_OWNERS,
-  });
-
-  const cvs = [
-    ...CV_TEMPLATES.map((cv) => ({ ...cv, userId: employee.id })),
-    { ...CV_TEMPLATES[0]!, userId: admin.id },
-    ...demoOwners.map((user, i) => ({
-      ...CV_TEMPLATES[(i + 1) % CV_TEMPLATES.length]!,
-      userId: user.id,
-    })),
-  ];
-
-  const existing = await prisma.cv.findMany({
-    where: { userId: { in: [...new Set(cvs.map((cv) => cv.userId))] } },
-    select: { userId: true, name: true },
-  });
-  const existingKeys = new Set(existing.map((cv) => `${cv.userId}:${cv.name}`));
-
-  await prisma.cv.createMany({
-    data: cvs.filter((cv) => !existingKeys.has(`${cv.userId}:${cv.name}`)),
+        return {
+          email: `${firstName}.${lastName}@example.com`.toLowerCase(),
+          passwordHash,
+          emailVerifiedAt: new Date(),
+          firstName,
+          lastName,
+          departmentId: departmentId(department),
+          positionId: positionId(position),
+        };
+      }),
+    ),
+    skipDuplicates: true,
   });
 }
 
 async function main(): Promise<void> {
   await seedCatalogs();
   await seedProjects();
-  await seedUsers();
+  await seedAccounts();
   await seedDemoUsers();
-  await seedCvs();
 }
 
 main()

@@ -54,8 +54,25 @@ describe('ResetPasswordForm', () => {
     expect(
       await screen.findByText('Your password has been reset. Please sign in.'),
     ).toBeInTheDocument();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/login'));
     expect(logoutResult).toHaveBeenCalledTimes(1);
-    expect(mockRouter.replace).toHaveBeenCalledWith('/login');
+  });
+
+  it('tells the other tabs that the session has ended', async () => {
+    const onEvent = vi.fn();
+    const otherTab = new BroadcastChannel('cv-builder-auth');
+    otherTab.onmessage = ({ data }: MessageEvent<unknown>) => onEvent(data);
+    const { user } = renderWithProviders(<ResetPasswordForm token={TOKEN} />, {
+      mocks: [
+        { request, result: { data: { resetPassword: true } } },
+        { request: { query: LOGOUT }, result: { data: { logout: true } } },
+      ],
+    });
+
+    await fillAndSubmit(user);
+
+    await waitFor(() => expect(onEvent).toHaveBeenCalledWith('logout'));
+    otherTab.close();
   });
 
   // the text comes from extensions.reason; the backend message is arbitrary and never shown

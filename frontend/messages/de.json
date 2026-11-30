@@ -303,6 +303,10 @@
   },
   "users": {
     "title": "Mitarbeiter",
+    "notFound": {
+      "title": "Mitarbeiter nicht gefunden",
+      "message": "Der Mitarbeiter existiert nicht oder wurde gelöscht"
+    },
     "createButton": "Benutzer erstellen",
     "table": {
       "avatar": "Profilbild",
@@ -382,6 +386,10 @@
       },
       "empty": "Keine Lebensläufe gefunden",
       "userEmpty": "Sie haben noch keine Lebensläufe"
+    },
+    "notFound": {
+      "title": "Lebenslauf nicht gefunden",
+      "message": "Der Lebenslauf existiert nicht oder wurde gelöscht"
     },
     "fields": {
       "name": "Name",
@@ -686,7 +694,10 @@
       "environment": "Umgebung"
     },
     "create": { "title": "Projekt erstellen" },
-    "update": { "title": "Projekt aktualisieren" },
+    "update": {
+      "title": "Projekt aktualisieren",
+      "datesUsedInCvs": "Einige Lebensläufe nutzen dieses Projekt außerhalb dieser Daten. Ändern Sie zuerst die Daten in diesen Lebensläufen"
+    },
     "delete": {
       "title": "Projekt löschen",
       "message": "Möchten Sie das Projekt <b>{name}</b> wirklich löschen?",

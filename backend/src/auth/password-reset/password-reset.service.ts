@@ -4,19 +4,18 @@ import { hashPassword } from '@/common/crypto/password';
 import { generateToken, hashToken } from '@/common/crypto/tokens';
 import { badUserInput } from '@/common/errors/app-errors';
 import { ErrorReason } from '@/common/errors/error-reason.enum';
+import type { Locale } from '@/common/i18n/locale';
 import type { EnvironmentVariables } from '@/config/env.validation';
 import { AuthTokenType } from '@/generated/prisma/enums';
 import { MailService } from '@/mail/mail.service';
 import { PrismaService } from '@/prisma/prisma.service';
 import { UsersService } from '@/users/users.service';
 import { ResetLinkMessage } from './password-reset.messages';
+import { MINUTE_MS, SECOND_MS } from '@/common/time';
 
 export const RESET_TOKEN_TTL_MINUTES = 30;
 export const REQUEST_COOLDOWN_SECONDS = 60;
 export const RESET_PASSWORD_PATH = '/reset-password';
-
-const MINUTE_MS = 60 * 1000;
-const SECOND_MS = 1000;
 
 const linkError = (message: string, reason: ErrorReason) =>
   badUserInput({ fields: [{ field: 'token', message }], message, reason });
@@ -32,7 +31,7 @@ export class PasswordResetService {
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
-  async request(email: string): Promise<void> {
+  async request(email: string, locale: Locale): Promise<void> {
     const user = await this.users.findByEmail(email);
     if (!user || (await this.isCoolingDown(user.id))) {
       return;
@@ -62,7 +61,7 @@ export class PasswordResetService {
     ]);
 
     void this.mail
-      .sendPasswordReset(user.email, this.resetLink(token), RESET_TOKEN_TTL_MINUTES)
+      .sendPasswordReset(user.email, this.resetLink(token), RESET_TOKEN_TTL_MINUTES, locale)
       .catch((error: unknown) => {
         this.logger.warn(`Failed to send password reset email to user ${user.id}`, error);
       });
