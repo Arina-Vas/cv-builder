@@ -55,6 +55,15 @@ const controlId = id ?? autoId;
 The raised label sits **above** the border, so the root reserves `padding-top: var(--space-4)` (16px).
 Width is 100% of the parent. The border is the `.outline` overlay, so the control itself has `border: 0`.
 
+The error does not change the height of the field: a negative bottom margin (`--input-helper-space`, 20px) takes
+its first line out of the layout, and it is drawn in the gap below. If the text wraps, only the extra lines add
+height, so it never covers the next label.
+
+- Leave at least `--input-helper-space` below a field (`--form-row-gap` is 21px, the auth forms have 20px).
+- Text placed right under a field must make room for the error (see `CvSkillFormModal.module.css`).
+- A scrolling parent needs the same space below the last field, or the error adds a scrollbar (`Dialog` has it
+  for forms).
+
 ## Accessibility
 
 - The error has `id={getErrorId(id)}` and `role="alert"`: link it with `aria-describedby` on the control.

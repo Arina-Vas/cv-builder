@@ -278,17 +278,17 @@ Unit tests (jsdom) cover the logic and states:
 The stories cover what needs a real browser (layout widths, errors after leaving a field, the full flows with every
 field):
 
-| Story                  | Checks                                                                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CreateDepartment`     | `sm` window; Create disabled while empty; translated "required" after leaving the field and "must not exceed 100 characters"; submit gets the trimmed name; closes |
-| `EditDepartment`       | `update` mode: filled from `values`, Update disabled until changed (`requireDirty`), Enter submits                                                                 |
-| `Submitting`           | spinner, CANCEL and × disabled, Esc ignored, submit button disabled; closes after one submit                                                                       |
-| `SubmitError`          | `errors.FORBIDDEN` text in the dialog, the input is kept, retry possible; reopening resets values and error                                                        |
-| `ConflictOnField`      | `CONFLICT` (`field: 'name'`): `errors.CONFLICT` under the field, focus, no text above the buttons; submit disabled until the name changes, then the error is gone  |
-| `ConflictWithPageText` | `errorMessages={{ CONFLICT: { name: … } }}`: the page's "Department already exists" under the field instead of `errors.CONFLICT`                                   |
-| `TextByReason`         | `OPERATION_NOT_ALLOWED` with `reason: 'LAST_ADMIN'`: the text from `reasonMessages` above the buttons, not the one from `errorMessages`; the field is not marked   |
-| `AllFields`            | `md` + `grid`: short fields half, `full` fields the whole row; all five fields; submit gets trimmed text, ids, a `Date`                                            |
-| `Dark`                 | visual                                                                                                                                                             |
+| Story                  | Checks                                                                                                                                                                                                                      |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CreateDepartment`     | `sm` window; Create disabled while empty; translated "required" after leaving the field and "must not exceed 100 characters"; the error keeps the dialog height and adds no scrollbar; submit gets the trimmed name; closes |
+| `EditDepartment`       | `update` mode: filled from `values`, Update disabled until changed (`requireDirty`), Enter submits                                                                                                                          |
+| `Submitting`           | spinner, CANCEL and × disabled, Esc ignored, submit button disabled; closes after one submit                                                                                                                                |
+| `SubmitError`          | `errors.FORBIDDEN` text in the dialog, the input is kept, retry possible; reopening resets values and error                                                                                                                 |
+| `ConflictOnField`      | `CONFLICT` (`field: 'name'`): `errors.CONFLICT` under the field, focus, no text above the buttons; submit disabled until the name changes, then the error is gone                                                           |
+| `ConflictWithPageText` | `errorMessages={{ CONFLICT: { name: … } }}`: the page's "Department already exists" under the field instead of `errors.CONFLICT`                                                                                            |
+| `TextByReason`         | `OPERATION_NOT_ALLOWED` with `reason: 'LAST_ADMIN'`: the text from `reasonMessages` above the buttons, not the one from `errorMessages`; the field is not marked                                                            |
+| `AllFields`            | `md` + `grid`: short fields half, `full` fields the whole row; all five fields; submit gets trimmed text, ids, a `Date`                                                                                                     |
+| `Dark`                 | visual                                                                                                                                                                                                                      |
 
 The request is simulated with a promise; the error is a real `CombinedGraphQLErrors` with `extensions.code` (and
 `extensions.reason` in `TextByReason`).

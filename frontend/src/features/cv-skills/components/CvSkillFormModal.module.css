@@ -17,3 +17,11 @@
   line-height: var(--type-body2-lh);
   letter-spacing: var(--type-body2-ls);
 }
+
+[data-error] + .hint {
+  visibility: hidden;
+}
+
+[data-error] + .notice {
+  margin-block-start: calc(var(--space-2) + var(--input-helper-space));
+}
