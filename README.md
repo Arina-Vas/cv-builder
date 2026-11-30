@@ -186,6 +186,8 @@ It also creates the demo data:
 
 - **Admin:** profile skills and languages, the CV "Full Stack Developer" (ShopWave, MediTrack).
 - **Employee (John Doe):** profile skills and languages, the CV "Frontend Developer" (ShopWave, FinSight until now).
+- **Projects:** ShopWave, MediTrack, FinSight and OmniSphere; OmniSphere has a long description and every skill in
+  Environment.
 - **13 more employees** (`anna.garcia@example.com`, …), each with a name, department and position. Their password is
   `SEED_EMPLOYEE_PASSWORD`.
 

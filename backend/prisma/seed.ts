@@ -84,6 +84,22 @@ const PROJECTS = [
     description: 'Dashboard for personal budgeting with bank account sync and spending analytics.',
     technologies: ['JavaScript', 'React', 'Express', 'MongoDB', 'AWS'],
   },
+  // The fullest card: a long name, domain and description, and every skill in Environment
+  {
+    name: 'OmniSphere: Global Enterprise Management and Customer Experience Platform',
+    domain: 'Enterprise Software, E-commerce, Finance, Logistics, HR and Customer Support',
+    startDate: '2020-01-01',
+    endDate: '2027-12-31',
+    description:
+      'OmniSphere is a digital platform that brings the daily work of a large international company into one place: sales, finance, logistics, human resources and customer support. It replaces a set of separate internal tools and gives every team the same up-to-date data. ' +
+      'The customer part includes an online store, a personal account, order tracking, a loyalty program and a support chat. Employees work with customer profiles, contracts, invoices, warehouse stock, deliveries, vacation requests and internal documents. Managers build their own dashboards, compare results between regions and export reports. ' +
+      'The web applications are built with React, Next.js, Redux and Angular on top of a shared HTML5 and CSS3 component library. They support light and dark themes, several languages, keyboard navigation and screen readers. ' +
+      'The backend consists of Node.js services written in TypeScript and JavaScript with NestJS and Express, available to clients through a single GraphQL API. Java services process payments and connect the platform to banking systems, while Python services prepare analytics, sales forecasts and product recommendations. ' +
+      'PostgreSQL stores business data, MongoDB stores documents and activity history, and Redis is used for caching, sessions and background job queues. Access is based on roles, and every important change is saved in an audit log. ' +
+      'All services run in Docker containers on Kubernetes in AWS, with automatic scaling, monitoring, backups and recovery after failures. The code is kept in Git: GitHub hosts the applications, and GitLab hosts the infrastructure configuration. Every change goes through code review, automated tests and a security check before a gradual release. ' +
+      'The platform is developed by several teams that plan releases together and share common engineering standards.',
+    technologies: SKILLS_BY_CATEGORY.flatMap(({ skills }) => skills),
+  },
 ];
 
 function requireEnv(name: string): string {
@@ -241,7 +257,7 @@ const ACCOUNTS: SeedAccount[] = [
       ADVANCED: ['React', 'TypeScript'],
       INTERMEDIATE: ['Node.js'],
     },
-    languages: { English: 'C1', Italian: 'A2' },
+    languages: { English: 'B2', Italian: 'A2' },
     cv: {
       name: 'Frontend Developer',
       education: "Bachelor's degree in Computer Science",
