@@ -1,32 +1,34 @@
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 
-/* one Roboto from the two self-hosted subsets (layout.tsx); tokens.css reads --font-roboto */
-:root {
-  --font-roboto: var(--font-roboto-latin), var(--font-roboto-cyrillic);
-}
+  /* one Roboto from the two self-hosted subsets (layout.tsx); tokens.css reads --font-roboto */
+  :root {
+    --font-roboto: var(--font-roboto-latin), var(--font-roboto-cyrillic);
+  }
 
-html,
-body {
-  margin: 0;
-  padding: 0;
-}
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+  }
 
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-family);
-  font-size: var(--type-body1-size);
-  line-height: var(--type-body1-lh);
-  transition:
-    background-color var(--duration-shorter) var(--ease-in-out),
-    color var(--duration-shorter) var(--ease-in-out);
-}
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-family);
+    font-size: var(--type-body1-size);
+    line-height: var(--type-body1-lh);
+    transition:
+      background-color var(--duration-shorter) var(--ease-in-out),
+      color var(--duration-shorter) var(--ease-in-out);
+  }
 
-:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
 }
