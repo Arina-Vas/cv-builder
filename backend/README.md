@@ -4,7 +4,8 @@ NestJS 11, TypeScript, Prisma 7 (PostgreSQL). Tests: Jest + @nestjs/testing, Sup
 
 ## Scripts
 
-Run from the repo root (`pnpm <script>`) or from this folder.
+Run from this folder, or from the repo root as `pnpm --filter backend <script>`. The root has shortcuts for
+`dev:backend`, `db:*`, `build`, `test` and `typecheck`.
 
 | Command            | Description                                    |
 | ------------------ | ---------------------------------------------- |
@@ -17,6 +18,7 @@ Run from the repo root (`pnpm <script>`) or from this folder.
 | `pnpm typecheck`   | Type-check with `tsc --noEmit`                 |
 | `pnpm db:migrate`  | Create and apply a migration (`--name <name>`) |
 | `pnpm db:deploy`   | Apply pending migrations                       |
+| `pnpm db:seed`     | Fill the DB with shared dev data (idempotent)  |
 | `pnpm db:status`   | Show migration status                          |
 | `pnpm db:reset`    | Drop the DB and re-apply all migrations        |
 | `pnpm db:generate` | Regenerate the Prisma Client                   |
@@ -26,7 +28,10 @@ Linting and formatting are configured at the repo root (`pnpm lint`, `pnpm forma
 
 ## Tests and coverage
 
-- Unit tests sit next to the code as `*.spec.ts`.
+- Unit tests sit next to the code as `*.spec.ts`. DTO tests run `plainToInstance` + `validate`, as the global
+  `ValidationPipe` does. Service tests pass a mocked `PrismaService` to the constructor and replace the real module
+  with `jest.mock('@/prisma/prisma.service', () => ({ PrismaService: class {} }))`: it imports `@nestjs/config`,
+  which Jest cannot load as ESM.
 - `pnpm test:cov` writes the report to `backend/coverage/` (`lcov-report/index.html`) and fails when statements,
   branches, functions or lines drop below **80%** (`coverageThreshold` in `package.json`).
 - Coverage counts every source file, not only the ones a test imports. Excluded: generated Prisma Client,
@@ -38,7 +43,7 @@ Linting and formatting are configured at the repo root (`pnpm lint`, `pnpm forma
 ### Integration tests
 
 `pnpm test:int` starts the whole `AppModule` and sends real GraphQL requests with Supertest to a real PostgreSQL
-database. Requirements: `docker compose up -d`. Nothing else: the tests set their own environment
+database. Requirements: `pnpm db:up` (Docker Postgres). Nothing else: the tests set their own environment
 (`test/test-env.ts`) and do not read `backend/.env`.
 
 - Database: `cv_builder_test` in the same Postgres container. Before the run, `test/global-setup.ts` creates it if
@@ -87,18 +92,30 @@ prisma/
   migrations/         # SQL migrations (committed)
 prisma.config.ts      # Prisma CLI config
 schema.gql            # generated GraphQL schema (committed)
-src/                  # main.ts, app.module.ts, app.controller.ts
+prisma/seed.ts        # dev data for `pnpm db:seed`
+test/                 # integration tests (*.int-spec.ts) and their utils
+src/                  # main.ts, app.module.ts, app.setup.ts, app.controller.ts (GET /health)
+  config/             # environment validation
   common/
     graphql/          # list args and responses, SortOrder, Date scalar, GraphQL enums, constants
     errors/           # error codes, helpers, validation errors, global exception filter
     validation/       # input transforms (@NormalizeText(), …), @IsNotBeforeDate()
-    auth/             # @Roles() decorator
-  prisma/             # PrismaService (global module), isPrismaError()
+    auth/             # @Roles(), @Public(), @AllowUnverified(), @CurrentUser(), RolesGuard, canManageUser()
+    crypto/           # password hashing, random tokens
+    i18n/             # request locale (Accept-Language)
+    throttling/       # GraphQL rate limiting
+    html/             # escapeHtml() for the PDF template
+  prisma/             # PrismaService (global module), isPrismaError(), runSerializable()
   files/              # StorageService (S3 / MinIO), readImageUpload(): type by content, 5 MB limit
+  mail/               # MailService (SMTP / Mailpit), email templates and translations
+  health/             # `health` query
+  auth/               # sign in/up, sessions, email verification, password reset and change, AuthGuard
+  users/              # users (admin CRUD), profile, avatar
+  cvs/                # CVs; cv-skills/, cv-projects/, cv-preview/, cv-pdf/ (see docs/pdf.md)
   departments/        # feature module, see Module layout
   positions/          # feature module, same layout
-  languages/          # feature module, same layout
-  skills/             # feature module, same layout; also the skillCategories lookup
+  languages/          # feature module, same layout; user-languages/ (a user's languages)
+  skills/             # feature module, same layout; skillCategories lookup, user-skills/
   projects/           # feature module, same layout; also the technologies lookup
   generated/prisma/   # generated Prisma Client (git-ignored)
 ```
@@ -127,10 +144,3 @@ on start, so the backend needs MinIO running (`docker compose up -d`). An upload
 `@Args('file', { type: () => GraphQLUpload }) file: Upload['promise']`: with a plain `Promise<FileUpload>` type the
 global `ValidationPipe` tries to construct a Promise and the operation fails. Read the file with `readImageUpload()`
 (`files/image-upload.ts`), store it with `storage.upload()` and keep only the returned key in the database.
-
-## Tests
-
-`*.spec.ts` next to the tested file (`pnpm test`). DTO tests run `plainToInstance` + `validate`, as the global
-`ValidationPipe` does. Service tests pass a mocked `PrismaService` to the constructor and replace the real module
-with `jest.mock('@/prisma/prisma.service', () => ({ PrismaService: class {} }))`: it imports `@nestjs/config`, which
-Jest cannot load as ESM.

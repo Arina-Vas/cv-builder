@@ -11,20 +11,22 @@ avatars render with `next/image`. Restart `next dev` after changing it.
 
 ## Scripts
 
-Run from the repo root (`pnpm --filter frontend <script>`) or from this folder.
+Run from this folder, or from the repo root as `pnpm --filter frontend <script>`. The root has shortcuts for
+`dev:frontend`, `build`, `test` and `typecheck`.
 
-| Command               | Description                                                      |
-| --------------------- | ---------------------------------------------------------------- |
-| `pnpm dev`            | Start the dev server (port 3000)                                 |
-| `pnpm build`          | Production build                                                 |
-| `pnpm start`          | Run the production build                                         |
-| `pnpm typecheck`      | Type-check with `tsc --noEmit`                                   |
-| `pnpm codegen`        | Generate GraphQL types into `src/gql/` (see below)               |
-| `pnpm storybook`      | Start Storybook (port 6006)                                      |
-| `pnpm test`           | Run unit tests once (fast, no browser)                           |
-| `pnpm test:watch`     | Run unit tests in watch mode                                     |
-| `pnpm test:storybook` | Run story tests in headless Chromium                             |
-| `pnpm test:coverage`  | Run both test projects with coverage (fails below the threshold) |
+| Command                | Description                                              |
+| ---------------------- | -------------------------------------------------------- |
+| `pnpm dev`             | Start the dev server (port 3000)                         |
+| `pnpm build`           | Production build                                         |
+| `pnpm start`           | Run the production build                                 |
+| `pnpm typecheck`       | Type-check with `tsc --noEmit`                           |
+| `pnpm codegen`         | Generate GraphQL types into `src/gql/` (see below)       |
+| `pnpm storybook`       | Start Storybook (port 6006)                              |
+| `pnpm build-storybook` | Build static Storybook into `storybook-static/`          |
+| `pnpm test`            | Run unit tests once (fast, no browser)                   |
+| `pnpm test:watch`      | Run unit tests in watch mode                             |
+| `pnpm test:storybook`  | Run story tests in headless Chromium                     |
+| `pnpm test:coverage`   | Run unit tests with coverage (fails below the threshold) |
 
 Linting and formatting are configured at the repo root (`pnpm lint`, `pnpm format`).
 
@@ -34,8 +36,8 @@ Linting and formatting are configured at the repo root (`pnpm lint`, `pnpm forma
 
 - `unit`: Vitest + React Testing Library in jsdom, files `src/**/*.test.ts(x)`.
 - `storybook`: every story is a test, run in headless Chromium; `play` functions with `expect` are the assertions.
-  Install the browser once with `pnpm exec playwright install chromium` (CI needs
-  `pnpm exec playwright install --with-deps chromium` before `pnpm test:coverage`).
+  Install the browser once with `pnpm exec playwright install chromium`. Run them with `pnpm test:storybook`;
+  CI does not run them (it runs `pnpm test:coverage`, unit only).
 
 Where to write a test:
 
@@ -65,7 +67,7 @@ Unit tests:
 
 ### Coverage
 
-`pnpm test:coverage` runs both projects and merges their coverage, prints a summary and writes
+`pnpm test:coverage` runs the `unit` project with coverage, prints a summary and writes
 `coverage/index.html` and `coverage/lcov.info` (git-ignored). It counts every file in `src/` except the App Router
 files in `src/app/` (thin page and layout wrappers; there are no E2E tests for them yet), generated GraphQL types,
 stories, test helpers, fixtures and `.d.ts` files. Files without tests count as 0%.
@@ -73,9 +75,8 @@ stories, test helpers, fixtures and `.d.ts` files. Files without tests count as 
 The run fails when lines, statements, functions or branches drop below 80% (`coverage.thresholds` in
 `vitest.config.ts`, the project target).
 
-A story without a `play` function still counts as coverage: rendering it executes the component's code without
-asserting anything. Coverage shows what has not been run at all; it does not prove a behaviour is checked. Give
-stories of interactive components a `play` function with `expect`, or cover them with a unit test.
+Story tests are not part of the coverage run, so a component covered only by a `play` function counts as 0% there.
+Coverage shows what has not been run at all; it does not prove a behaviour is checked.
 
 ## GraphQL types (codegen)
 
@@ -313,9 +314,10 @@ The code is in `src/features/system-pages`.
 ```
 messages/       # translations, one JSON per locale
 src/app/        # App Router: (auth) pages, (main) app pages, layouts
-src/features/   # feature code (auth: api, components, hooks, lib)
+src/features/   # feature code, one folder per feature (auth, users, cvs, skills, …): api, components, hooks, lib
 src/i18n/       # next-intl: locales, request config, typed message keys
 src/shared/     # shared components, hooks, theme, Apollo setup
+src/test/       # unit test setup and renderWithProviders
 src/gql/        # generated GraphQL types (pnpm codegen)
 src/proxy.ts    # route guard
 ```
