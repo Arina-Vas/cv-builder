@@ -182,7 +182,26 @@ sample projects) and creates two accounts with a verified email. Their emails an
 | Admin    | `admin@cv-builder.local`    | `admin123`    |
 | Employee | `employee@cv-builder.local` | `employee123` |
 
-The seed is idempotent: it only adds missing rows and never changes existing ones, so it is safe to run again.
+It also creates the demo data:
+
+- **Admin:** profile skills and languages, the CV "Full Stack Developer" (ShopWave, MediTrack).
+- **Employee (John Doe):** profile skills and languages, the CV "Frontend Developer" (ShopWave, FinSight until now).
+- **Projects:** ShopWave, MediTrack, FinSight and OmniSphere; OmniSphere has a long description and every skill in
+  Environment.
+- **13 more employees** (`anna.garcia@example.com`, …), each with a name, department and position. Their password is
+  `SEED_EMPLOYEE_PASSWORD`.
+
+Avatars are not seeded: they are files in MinIO, not rows in the database.
+
+The seed is idempotent: it only adds missing rows and never changes or deletes existing ones, so your own data and
+rows from an older seed stay. To get exactly the data above, recreate the database. **This deletes all your local
+data:**
+
+```bash
+pnpm db:reset
+pnpm db:seed
+```
+
 These accounts are for local development only.
 
 ### Changing the schema
