@@ -63,6 +63,13 @@
   min-height: 0;
 }
 
+/* The error of the last field is drawn below the form (see .helper in Field.module.css). The body reaches
+   into the gap above the buttons, so the error gets no scrollbar and the dialog keeps its height */
+.body:has(> form) {
+  padding-bottom: var(--input-helper-space);
+  margin-bottom: calc(-1 * var(--input-helper-space));
+}
+
 /* Form dialogs: the border of the first field sits --modal-form-field-top from the top of the dialog.
    Without this it is 16 (padding) + 40 (header row) + 26 (section gap) + 16 (Field label space) = 98,
    so the body is pulled up by the difference; only the empty label space goes under the header */

@@ -97,8 +97,11 @@
   white-space: nowrap;
 }
 
+/* The negative margin takes the first line out of the field's height: it is drawn in the gap below the
+   field, so the form does not jump. Unlike position: absolute, extra lines still take space and
+   never cover the next label */
 .helper {
-  margin: var(--space-1) var(--input-padding) 0;
+  margin: var(--space-1) var(--input-padding) calc(-1 * var(--input-helper-space));
   color: var(--input-helper-error);
   font-size: var(--type-helper-size);
   line-height: var(--type-helper-lh);

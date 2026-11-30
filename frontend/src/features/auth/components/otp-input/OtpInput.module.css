@@ -38,7 +38,7 @@
 }
 
 .error {
-  margin: var(--space-2) 0 0;
+  margin: var(--space-2) 0 calc(-1 * (var(--space-2) + var(--type-helper-lh)));
   color: var(--input-helper-error);
   font-size: var(--type-helper-size);
   line-height: var(--type-helper-lh);
